@@ -1,0 +1,10 @@
+nodes:
+  hosts:
+    sw1:
+      ansible_serial_port: /dev/ttyUSB0
+      ansible_serial_baud: 9600
+      switch_hostname: SW1
+    sw2:
+      ansible_serial_port: /dev/ttyUSB1
+      ansible_serial_baud: 9600
+      switch_hostname: SW2

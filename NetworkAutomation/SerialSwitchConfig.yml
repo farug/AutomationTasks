@@ -1,0 +1,44 @@
+---
+- name: Configure Cisco switch via serial
+  hosts: nodes
+  gather_facts: false
+  connection: ansible.netcommon.serial
+  vars:
+    ansible_network_os: cisco.ios.ios
+    ansible_serial_timeout: 30
+  tasks:
+    - name: Disable auto-configuration
+      cisco.ios.ios_config:
+        lines:
+          - no service config
+    - name: Initial Config
+      cisco.ios.ios_config:
+        lines:
+          - "hostname {{ switch_hostname }}"
+          - ip domain-name aa
+          - username aa privilege 15 secret aa
+          - no aaa new-model
+          - enable secret aa
+          - crypto key generate rsa modulus 1024
+          - snmp-server community public RO
+          - ip http server
+          - ip http authentication local
+          - ip ssh version 2
+    - name: Configure VTY 0 4
+      cisco.ios.ios_config:
+        parents: line vty 0 4
+        lines:
+          - login local
+          - transport input ssh
+    - name: Configure VTY 5 15
+      cisco.ios.ios_config:
+        parents: line vty 5 15
+        lines:
+          - login local
+          - transport input ssh
+    - name: Configure VLAN 1 SVI
+      cisco.ios.ios_config:
+        parents: interface vlan 1
+        lines:
+          - ip address 1.1.1.1 255.255.255.0
+          - no shutdown
