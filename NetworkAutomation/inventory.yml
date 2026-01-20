@@ -1,0 +1,32 @@
+nodes:
+  hosts:
+    sw1:
+      ansible_serial_port: /dev/ttyUSB0
+      ansible_serial_baud: 9600
+      switch_hostname: SW1
+      switch_vlan1_ip: 1.1.1.1
+      switch_vlan1_mask: 255.255.255.0
+      ansible_host: 1.1.1.1
+      ansible_user: aa
+      ansible_password: aa
+      ansible_become: true
+      ansible_become_method: enable
+      ansible_become_password: aa
+      ssh_config_lines:
+        - logging buffered 10000
+        - service timestamps log datetime msec
+    sw2:
+      ansible_serial_port: /dev/ttyUSB1
+      ansible_serial_baud: 9600
+      switch_hostname: SW2
+      switch_vlan1_ip: 1.1.1.2
+      switch_vlan1_mask: 255.255.255.0
+      ansible_host: 1.1.1.2
+      ansible_user: aa
+      ansible_password: aa
+      ansible_become: true
+      ansible_become_method: enable
+      ansible_become_password: aa
+      ssh_config_lines:
+        - logging buffered 10000
+        - service timestamps log datetime msec

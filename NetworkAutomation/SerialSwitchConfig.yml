@@ -40,5 +40,18 @@
       cisco.ios.ios_config:
         parents: interface vlan 1
         lines:
-          - ip address 1.1.1.1 255.255.255.0
+          - "ip address {{ switch_vlan1_ip }} {{ switch_vlan1_mask }}"
           - no shutdown
+---
+- name: Configure Cisco switch via SSH
+  hosts: nodes
+  gather_facts: false
+  connection: ansible.netcommon.network_cli
+  vars:
+    ansible_network_os: cisco.ios.ios
+  tasks:
+    - name: Apply SSH-only configuration
+      cisco.ios.ios_config:
+        lines: "{{ ssh_config_lines }}"
+        save_when: modified
+      when: ssh_config_lines is defined
