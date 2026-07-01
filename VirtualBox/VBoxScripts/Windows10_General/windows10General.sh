@@ -23,16 +23,8 @@ WINDOWS_FULL_NAME="Admin User"
 IMAGE_INDEX=5 
 OS_TYPE="Windows10_64"
 
-# Applications to install with Chocolatey
-CHOCO_APPS=(
-  "7zip"
-  "googlechrome"
-  "notepadplusplus"
-  "git"
-  "vscode"
-  "forticlientvpn"
-  "mobaxterm"
-)
+WIRELESS_NIC=wifi0
+
 
 
 
@@ -78,19 +70,6 @@ wait_for_guestcontrol() {
 }
 
 
-install_choco(){
-
-echo "[+] Installing Chocolatey..."
-VBoxManage guestcontrol "$VM_NAME" run \
-    --username "$WINDOWS_USER" \
-    --password "$WINDOWS_PASSWORD" \
-    --exe "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" \
-    -- powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \
-    "\"[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))\""
-
-}
-
-
 
 # =========================
 # Checks
@@ -133,7 +112,8 @@ VBoxManage modifyvm "$VM_NAME" \
     --boot2 disk \
     --boot3 none \
     --boot4 none \
-    --nic1 nat \
+    --nic1 bridge \
+    --bridgedadapter1 $WIRELESS_NIC \
     --audio none \
     --usb on \
     --usbxhci on \
@@ -226,26 +206,18 @@ echo "[+] Waiting for machine to cycle back up..."
 sleep 45
 wait_for_guestcontrol
 
-# Install Winget package dependencies
-install_choco
 
-# =========================
-# Install applications (Chocolatey)
-# =========================
+echo "[+] Ejecting installation ISOs from virtual drives..."
 
-echo "[+] Executing application installations with Chocolatey..."
+# Eject from the virtual CD/DVD drive
+VBoxManage storageattach "$VM_NAME" \
+    --storagectl "SATA" \
+    --port 1 \
+    --device 0 \
+    --medium emptydrive
 
-for APP in "${CHOCO_APPS[@]}"; do
-    echo "[+] Installing: $APP";
-    
-    VBoxManage guestcontrol "$VM_NAME" run \
-        --username "$WINDOWS_USER" \
-        --password "$WINDOWS_PASSWORD" \
-        --exe "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" \
-        -- powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \
-        "\"try { choco install $APP -y --no-progress; if (\$LASTEXITCODE -ne 0 -and \$LASTEXITCODE -ne 1641 -and \$LASTEXITCODE -ne 3010) { exit 1 } } catch { exit 1 }\"" \
-        || echo "[!] Failed to install $APP"
-done
+echo "[+] Media ejected successfully."
+
 
 echo "[+] Done."
 echo "[+] VM configuration fully processed: $VM_NAME"
