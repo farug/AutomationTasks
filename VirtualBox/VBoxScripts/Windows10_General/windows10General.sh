@@ -107,7 +107,7 @@ VBoxManage modifyvm "$VM_NAME" \
     --cpus "$CPU_COUNT" \
     --vram "$VRAM_MB" \
     --graphicscontroller vboxsvga \
-    --firmware bios \
+    --firmware efi \
     --boot1 dvd \
     --boot2 disk \
     --boot3 none \
