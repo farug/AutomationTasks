@@ -1,0 +1,16 @@
+{
+  "machines": {
+    "win10-auto.local": {
+      "type": "windows",
+      "apps": []
+    },
+    "Win11-VM01": {
+      "type": "windows",
+      "apps": []
+    },
+    "Ubuntu22.04-01": {
+      "type": "deb",
+      "apps": []
+    }
+  }
+}
