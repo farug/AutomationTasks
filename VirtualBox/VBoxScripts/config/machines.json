@@ -2,7 +2,9 @@
   "machines": {
     "win10-auto.local": {
       "type": "windows",
-      "apps": []
+      "apps": [
+        "7-Zip",
+        "MobaXterm"]
     },
     "Win11-VM01": {
       "type": "windows",
