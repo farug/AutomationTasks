@@ -1,0 +1,6 @@
+name: Ubuntu22.04-01
+type: deb
+script: Ubuntu22-04General/Ubuntu22-04General.sh
+autostart: false
+autostart_delay_seconds: 0
+apps: []
