@@ -37,6 +37,22 @@ get_vm_state() {
         | awk -F= '/^VMState=/{gsub(/"/, "", $2); print $2}'
 }
 
+wait_for_vm_state() {
+    local expected_state="$1"
+    local max_tries=60
+    local sleep_seconds=5
+
+    for ((i=1; i<=max_tries; i++)); do
+        if [ "$(get_vm_state)" = "$expected_state" ]; then
+            return 0
+        fi
+        sleep "$sleep_seconds"
+    done
+
+    echo "ERROR: VM did not reach state: $expected_state"
+    return 1
+}
+
 wait_for_guestcontrol() {
     local max_tries=120
     local sleep_seconds=15
@@ -112,8 +128,8 @@ VBoxManage modifyvm "$VM_NAME" \
     --boot2 disk \
     --boot3 none \
     --boot4 none \
-    --nic1 bridge \
-    --bridgedadapter1 $WIRELESS_NIC \
+    --nic1 bridged \
+    --bridgeadapter1 $WIRELESS_NIC \
     --audio none \
     --usb on \
     --usbxhci on \
@@ -183,6 +199,13 @@ VBoxManage unattended install "$VM_NAME" \
 echo "[+] Starting VM headlessly"
 VBoxManage startvm "$VM_NAME" --type headless
 
+# Windows Setup's UEFI DVD bootloader waits briefly for "Press any key to boot
+# from CD or DVD".  A headless VM has no physical keyboard, so accept that
+# prompt explicitly.  0x39/0xb9 are the make/break scan codes for Space.
+sleep 2
+echo "[+] Accepting the Windows Setup DVD boot prompt..."
+VBoxManage controlvm "$VM_NAME" keyboardputscancode 39 b9
+
 echo "[+] Windows installation has started. This will take a while..."
 
 # =========================
@@ -195,28 +218,33 @@ wait_for_guestcontrol
 echo "[+] Initial connection verified. Waiting for background setups to settle..."
 sleep 60
 
-echo "[+] Rebooting to clean up any active Windows setup locks..."
-VBoxManage guestcontrol "$VM_NAME" run \
-  --username "$WINDOWS_USER" \
-  --password "$WINDOWS_PASSWORD" \
-  --exe "C:\\Windows\\System32\\shutdown.exe" \
-  -- /r /t 5 /f || true
-
-echo "[+] Waiting for machine to cycle back up..."
-sleep 45
-wait_for_guestcontrol
-
-
-echo "[+] Ejecting installation ISOs from virtual drives..."
-
-# Eject from the virtual CD/DVD drive
+echo "[+] Ejecting the Windows installation ISO..."
 VBoxManage storageattach "$VM_NAME" \
-    --storagectl "SATA" \
+    --storagectl "SATA Controller" \
     --port 1 \
     --device 0 \
     --medium emptydrive
 
-echo "[+] Media ejected successfully."
+echo "[+] Shutting down so the permanent disk-first boot order can be applied..."
+VBoxManage guestcontrol "$VM_NAME" run \
+  --username "$WINDOWS_USER" \
+  --password "$WINDOWS_PASSWORD" \
+  --exe "C:\\Windows\\System32\\shutdown.exe" \
+  -- /s /t 5 /f || true
+
+echo "[+] Waiting for the VM to power off..."
+wait_for_vm_state poweroff
+
+echo "[+] Switching to disk-first boot order..."
+VBoxManage modifyvm "$VM_NAME" \
+    --boot1 disk \
+    --boot2 dvd \
+    --boot3 none \
+    --boot4 none
+
+echo "[+] Starting from the installed disk..."
+VBoxManage startvm "$VM_NAME" --type headless
+wait_for_guestcontrol
 
 
 echo "[+] Done."
