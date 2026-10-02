@@ -30,6 +30,10 @@ network_adapters:
     name: intervboxnet
     mode: hostonly
     host_only_adapter: vboxnet0
+  - slot: 3
+    name: lan-1
+    mode: bridged
+    bridged_adapter: wirednetwork
 devices:
   audio: none
   usb: true

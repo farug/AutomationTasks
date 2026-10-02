@@ -143,6 +143,21 @@ if [[ "$SOFTWARE_CLIENT_MSI" != /* ]]; then
 fi
 GUEST_SOFTWARE_CLIENT_MSI="${SOFTWARE_CLIENT_GUEST_INSTALLER_DIR}\\$(basename -- "$SOFTWARE_CLIENT_MSI")"
 SOFTWARE_CLIENT_SERVER_URL="${SOFTWARE_CLIENT_SERVER_URL:-}"
+APPS_COUNT="${APPS_COUNT:-0}"
+if [[ ! "$APPS_COUNT" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: apps must be a YAML list." >&2
+    exit 1
+fi
+WINDOWS_APPS=()
+for ((app_index=0; app_index<APPS_COUNT; app_index++)); do
+    app_variable="APPS_${app_index}"
+    app_name="${!app_variable:-}"
+    if [ -z "$app_name" ]; then
+        echo "ERROR: apps[$app_index] must be a non-empty application name." >&2
+        exit 1
+    fi
+    WINDOWS_APPS+=("$app_name")
+done
 
 WINDOWS_PASSWORD="${!UNATTENDED_INSTALL_PASSWORD_ENV:-}"
 
@@ -375,6 +390,23 @@ if [ -n "$SOFTWARE_CLIENT_SERVER_URL" ]; then
         --wait-stderr \
         --exe "$SOFTWARE_CLIENT_EXECUTABLE" \
         -- configure "$SOFTWARE_CLIENT_SERVER_URL"
+fi
+
+if [ "${#WINDOWS_APPS[@]}" -gt 0 ]; then
+    echo "[+] Installing configured applications with SoftwareClient..."
+    for app_name in "${WINDOWS_APPS[@]}"; do
+        echo "[+] Installing application: $app_name"
+        if ! VBoxManage guestcontrol "$NAME" run \
+            --username "$UNATTENDED_INSTALL_USERNAME" \
+            --password "$WINDOWS_PASSWORD" \
+            --wait-stdout \
+            --wait-stderr \
+            --exe "$SOFTWARE_CLIENT_EXECUTABLE" \
+            -- install "$app_name" -y; then
+            echo "ERROR: SoftwareClient failed to install application: $app_name" >&2
+            exit 1
+        fi
+    done
 fi
 
 echo "[+] Done."

@@ -63,7 +63,7 @@ For example, `hardware.memory_mb` becomes `VM_HARDWARE_MEMORY_MB`, while the fir
 
 `windows10General.sh` consumes the general loader's NUL-delimited output directly and maps only the fields it uses. No separate Windows configuration parser is required.
 
-Set `software_client.server_url` in the machine YAML when you need to override the server configured by the MSI. The standalone script applies it after MSI installation, and the playbook applies it before running `SoftwareClient.exe install <app> -y`.
+Set `software_client.server_url` in the machine YAML when you need to override the server configured by the MSI. After installing and optionally configuring SoftwareClient, the standalone script installs every application listed under `apps` by running `SoftwareClient.exe install <app> -y`. An empty or omitted `apps` list skips this step. The Ansible playbook uses the same command.
 
 ## VBoxAutostart
 
