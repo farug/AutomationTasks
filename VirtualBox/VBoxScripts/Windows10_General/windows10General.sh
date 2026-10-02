@@ -11,7 +11,7 @@ CONFIG_LOADER="$VBOX_SCRIPTS_DIR/tools/yaml_config_loader.py"
 #===============
 
 get_vm_state() {
-    VBoxManage showvminfo "$VM_NAME" --machinereadable \
+    VBoxManage showvminfo "$NAME" --machinereadable \
         | awk -F= '/^VMState=/{gsub(/"/, "", $2); print $2}'
 }
 
@@ -32,8 +32,8 @@ wait_for_vm_state() {
 }
 
 wait_for_guestcontrol() {
-    local max_tries="$GUESTCONTROL_MAX_TRIES"
-    local sleep_seconds="$GUESTCONTROL_RETRY_SECONDS"
+    local max_tries="$STARTUP_GUESTCONTROL_MAX_TRIES"
+    local sleep_seconds="$STARTUP_GUESTCONTROL_RETRY_SECONDS"
 
     for ((i=1; i<=max_tries; i++)); do
         echo "[+] Waiting for guestcontrol/VBoxService... attempt $i/$max_tries"
@@ -46,8 +46,8 @@ wait_for_guestcontrol() {
             continue
         fi
 
-        if VBoxManage guestcontrol "$VM_NAME" run \
-            --username "$WINDOWS_USER" \
+        if VBoxManage guestcontrol "$NAME" run \
+            --username "$UNATTENDED_INSTALL_USERNAME" \
             --password "$WINDOWS_PASSWORD" \
             --exe "C:\\Windows\\System32\\cmd.exe" \
             -- /c "echo OK" >/dev/null 2>&1; then
@@ -107,17 +107,8 @@ done < "$CONFIG_VALUES_FILE"
 cleanup_config_values
 trap - EXIT
 
-VM_NAME="$NAME"
 WINDOWS_ISO="$ISO_PATH"
 VM_BASE_FOLDER="$BASE_FOLDER"
-RAM_MB="$HARDWARE_MEMORY_MB"
-CPU_COUNT="$HARDWARE_CPU_COUNT"
-VRAM_MB="$HARDWARE_VRAM_MB"
-DISK_SIZE_MB="$HARDWARE_DISK_SIZE_MB"
-DISK_FORMAT="$HARDWARE_DISK_FORMAT"
-GRAPHICS_CONTROLLER="$HARDWARE_GRAPHICS_CONTROLLER"
-FIRMWARE="$HARDWARE_FIRMWARE"
-TPM_TYPE="$HARDWARE_TPM_TYPE"
 SECURE_BOOT="off"
 if [ "$HARDWARE_SECURE_BOOT" = "true" ]; then
     SECURE_BOOT="on"
@@ -130,7 +121,6 @@ BOOT_1="${BOOT_ORDER_0:-none}"
 BOOT_2="${BOOT_ORDER_1:-none}"
 BOOT_3="${BOOT_ORDER_2:-none}"
 BOOT_4="${BOOT_ORDER_3:-none}"
-AUDIO="$DEVICES_AUDIO"
 USB="off"
 if [ "$DEVICES_USB" = "true" ]; then
     USB="on"
@@ -139,49 +129,24 @@ USB_XHCI="off"
 if [ "$DEVICES_USB_CONTROLLER" = "usbxhci" ]; then
     USB_XHCI="on"
 fi
-CLIPBOARD="$DEVICES_CLIPBOARD"
-DRAG_AND_DROP="$DEVICES_DRAG_AND_DROP"
-STORAGE_NAME="$DEVICES_STORAGE_CONTROLLER_NAME"
-STORAGE_TYPE="$DEVICES_STORAGE_CONTROLLER_TYPE"
-STORAGE_CONTROLLER="$DEVICES_STORAGE_CONTROLLER_CONTROLLER"
-WINDOWS_USER="$UNATTENDED_INSTALL_USERNAME"
-PASSWORD_ENV="$UNATTENDED_INSTALL_PASSWORD_ENV"
-WINDOWS_FULL_NAME="$UNATTENDED_INSTALL_FULL_NAME"
-IMAGE_INDEX="$UNATTENDED_INSTALL_IMAGE_INDEX"
-INSTALL_GUEST_ADDITIONS="$UNATTENDED_INSTALL_INSTALL_GUEST_ADDITIONS"
-TIME_ZONE="$UNATTENDED_INSTALL_TIME_ZONE"
-LOCALE="$UNATTENDED_INSTALL_LOCALE"
-COUNTRY="$UNATTENDED_INSTALL_COUNTRY"
-GUEST_HOSTNAME="$UNATTENDED_INSTALL_HOSTNAME"
-POST_INSTALL_COMMAND="$UNATTENDED_INSTALL_POST_INSTALL_COMMAND"
-START_TYPE="$STARTUP_TYPE"
-GUESTCONTROL_MAX_TRIES="$STARTUP_GUESTCONTROL_MAX_TRIES"
-GUESTCONTROL_RETRY_SECONDS="$STARTUP_GUESTCONTROL_RETRY_SECONDS"
-POST_INSTALL_WAIT_SECONDS="$STARTUP_POST_INSTALL_WAIT_SECONDS"
-REBOOT_WAIT_SECONDS="$STARTUP_REBOOT_WAIT_SECONDS"
 VM_STATE_MAX_TRIES="${STARTUP_VM_STATE_MAX_TRIES:-60}"
 VM_STATE_RETRY_SECONDS="${STARTUP_VM_STATE_RETRY_SECONDS:-5}"
-AUTOSTART_CONFIG="$AUTOSTART"
-AUTOSTART="off"
-if [ "$AUTOSTART_CONFIG" = "true" ]; then
-    AUTOSTART="on"
+VBOX_AUTOSTART="off"
+if [ "$AUTOSTART" = "true" ]; then
+    VBOX_AUTOSTART="on"
 fi
-AUTOSTART_DELAY="$AUTOSTART_DELAY_SECONDS"
-
 WINDOWS_ISO="$(expand_home_path "$WINDOWS_ISO")"
 VM_BASE_FOLDER="$(expand_home_path "$VM_BASE_FOLDER")"
 SOFTWARE_CLIENT_MSI="$SOFTWARE_CLIENT_INSTALLER"
 if [[ "$SOFTWARE_CLIENT_MSI" != /* ]]; then
     SOFTWARE_CLIENT_MSI="$VBOX_SCRIPTS_DIR/$SOFTWARE_CLIENT_MSI"
 fi
-GUEST_INSTALLER_DIR="$SOFTWARE_CLIENT_GUEST_INSTALLER_DIR"
-GUEST_SOFTWARE_CLIENT_MSI="${GUEST_INSTALLER_DIR}\\$(basename -- "$SOFTWARE_CLIENT_MSI")"
-SOFTWARE_CLIENT_EXE="$SOFTWARE_CLIENT_EXECUTABLE"
+GUEST_SOFTWARE_CLIENT_MSI="${SOFTWARE_CLIENT_GUEST_INSTALLER_DIR}\\$(basename -- "$SOFTWARE_CLIENT_MSI")"
 SOFTWARE_CLIENT_SERVER_URL="${SOFTWARE_CLIENT_SERVER_URL:-}"
 
-WINDOWS_PASSWORD="${!PASSWORD_ENV:-}"
+WINDOWS_PASSWORD="${!UNATTENDED_INSTALL_PASSWORD_ENV:-}"
 
-[ -n "$WINDOWS_PASSWORD" ] || { echo "ERROR: set $PASSWORD_ENV before running this command." >&2; exit 1; }
+[ -n "$WINDOWS_PASSWORD" ] || { echo "ERROR: set $UNATTENDED_INSTALL_PASSWORD_ENV before running this command." >&2; exit 1; }
 
 if ! command -v VBoxManage >/dev/null 2>&1; then
     echo "ERROR: VBoxManage not found. Install VirtualBox first."
@@ -198,8 +163,8 @@ if [ ! -f "$SOFTWARE_CLIENT_MSI" ]; then
     exit 1
 fi
 
-if VBoxManage showvminfo "$VM_NAME" >/dev/null 2>&1; then
-    echo "ERROR: VM already exists: $VM_NAME"
+if VBoxManage showvminfo "$NAME" >/dev/null 2>&1; then
+    echo "ERROR: VM already exists: $NAME"
     exit 1
 fi
 
@@ -207,31 +172,31 @@ fi
 # Create VM
 # =========================
 
-echo "[+] Creating VM: $VM_NAME"
+echo "[+] Creating VM: $NAME"
 
 VBoxManage createvm \
-    --name "$VM_NAME" \
+    --name "$NAME" \
     --ostype "$OS_TYPE" \
     --basefolder "$VM_BASE_FOLDER" \
     --register
 
-VBoxManage modifyvm "$VM_NAME" \
-    --memory "$RAM_MB" \
-    --cpus "$CPU_COUNT" \
-    --vram "$VRAM_MB" \
-    --graphicscontroller "$GRAPHICS_CONTROLLER" \
-    --firmware "$FIRMWARE" \
+VBoxManage modifyvm "$NAME" \
+    --memory "$HARDWARE_MEMORY_MB" \
+    --cpus "$HARDWARE_CPU_COUNT" \
+    --vram "$HARDWARE_VRAM_MB" \
+    --graphicscontroller "$HARDWARE_GRAPHICS_CONTROLLER" \
+    --firmware "$HARDWARE_FIRMWARE" \
     --boot1 "$BOOT_1" \
     --boot2 "$BOOT_2" \
     --boot3 "$BOOT_3" \
     --boot4 "$BOOT_4" \
-    --audio "$AUDIO" \
+    --audio "$DEVICES_AUDIO" \
     --usb "$USB" \
     --usbxhci "$USB_XHCI" \
-    --clipboard "$CLIPBOARD" \
-    --draganddrop "$DRAG_AND_DROP" \
-    --autostart-enabled "$AUTOSTART" \
-    --autostart-delay "$AUTOSTART_DELAY"
+    --clipboard "$DEVICES_CLIPBOARD" \
+    --draganddrop "$DEVICES_DRAG_AND_DROP" \
+    --autostart-enabled "$VBOX_AUTOSTART" \
+    --autostart-delay "$AUTOSTART_DELAY_SECONDS"
 
 for ((adapter_index=0; adapter_index<NETWORK_ADAPTERS_COUNT; adapter_index++)); do
     slot_variable="NETWORK_ADAPTERS_${adapter_index}_SLOT"
@@ -241,20 +206,20 @@ for ((adapter_index=0; adapter_index<NETWORK_ADAPTERS_COUNT; adapter_index++)); 
     case "$mode" in
         bridged)
             target_variable="NETWORK_ADAPTERS_${adapter_index}_BRIDGED_ADAPTER"
-            VBoxManage modifyvm "$VM_NAME" "--nic$slot" bridged \
+            VBoxManage modifyvm "$NAME" "--nic$slot" bridged \
                 "--bridgeadapter$slot" "${!target_variable}"
             ;;
         hostonly)
             target_variable="NETWORK_ADAPTERS_${adapter_index}_HOST_ONLY_ADAPTER"
-            VBoxManage modifyvm "$VM_NAME" "--nic$slot" hostonly \
+            VBoxManage modifyvm "$NAME" "--nic$slot" hostonly \
                 "--hostonlyadapter$slot" "${!target_variable}"
             ;;
         nat)
-            VBoxManage modifyvm "$VM_NAME" "--nic$slot" nat
+            VBoxManage modifyvm "$NAME" "--nic$slot" nat
             ;;
         natnetwork)
             target_variable="NETWORK_ADAPTERS_${adapter_index}_NAT_NETWORK"
-            VBoxManage modifyvm "$VM_NAME" "--nic$slot" natnetwork \
+            VBoxManage modifyvm "$NAME" "--nic$slot" natnetwork \
                 "--nat-network$slot" "${!target_variable}"
             ;;
         *)
@@ -265,37 +230,37 @@ for ((adapter_index=0; adapter_index<NETWORK_ADAPTERS_COUNT; adapter_index++)); 
 done
 
 # Fallbacks for modern configurations
-VBoxManage modifyvm "$VM_NAME" --tpm-type "$TPM_TYPE" 2>/dev/null || true
-VBoxManage modifyvm "$VM_NAME" --secureboot "$SECURE_BOOT" 2>/dev/null || true
+VBoxManage modifyvm "$NAME" --tpm-type "$HARDWARE_TPM_TYPE" 2>/dev/null || true
+VBoxManage modifyvm "$NAME" --secureboot "$SECURE_BOOT" 2>/dev/null || true
 
 # =========================
 # Create disk
 # =========================
 
-VM_DIR="$VM_BASE_FOLDER/$VM_NAME"
-DISK_PATH="$VM_DIR/$VM_NAME.vdi"
+VM_DIR="$VM_BASE_FOLDER/$NAME"
+DISK_PATH="$VM_DIR/$NAME.vdi"
 
 echo "[+] Creating disk: $DISK_PATH"
 
 VBoxManage createmedium disk \
     --filename "$DISK_PATH" \
-    --size "$DISK_SIZE_MB" \
-    --format "$DISK_FORMAT"
+    --size "$HARDWARE_DISK_SIZE_MB" \
+    --format "$HARDWARE_DISK_FORMAT"
 
-VBoxManage storagectl "$VM_NAME" \
-    --name "$STORAGE_NAME" \
-    --add "$STORAGE_TYPE" \
-    --controller "$STORAGE_CONTROLLER"
+VBoxManage storagectl "$NAME" \
+    --name "$DEVICES_STORAGE_CONTROLLER_NAME" \
+    --add "$DEVICES_STORAGE_CONTROLLER_TYPE" \
+    --controller "$DEVICES_STORAGE_CONTROLLER_CONTROLLER"
 
-VBoxManage storageattach "$VM_NAME" \
-    --storagectl "$STORAGE_NAME" \
+VBoxManage storageattach "$NAME" \
+    --storagectl "$DEVICES_STORAGE_CONTROLLER_NAME" \
     --port 0 \
     --device 0 \
     --type hdd \
     --medium "$DISK_PATH"
 
-VBoxManage storageattach "$VM_NAME" \
-    --storagectl "$STORAGE_NAME" \
+VBoxManage storageattach "$NAME" \
+    --storagectl "$DEVICES_STORAGE_CONTROLLER_NAME" \
     --port 1 \
     --device 0 \
     --type dvddrive \
@@ -308,19 +273,19 @@ VBoxManage storageattach "$VM_NAME" \
 echo "[+] Configuring unattended Windows installation"
 
 UNATTENDED_ARGS=(
-    unattended install "$VM_NAME"
+    unattended install "$NAME"
     "--iso=$WINDOWS_ISO"
-    "--image-index=$IMAGE_INDEX"
-    "--user=$WINDOWS_USER"
+    "--image-index=$UNATTENDED_INSTALL_IMAGE_INDEX"
+    "--user=$UNATTENDED_INSTALL_USERNAME"
     "--password=$WINDOWS_PASSWORD"
-    "--full-user-name=$WINDOWS_FULL_NAME"
-    "--time-zone=$TIME_ZONE"
-    "--locale=$LOCALE"
-    "--country=$COUNTRY"
-    "--hostname=$GUEST_HOSTNAME"
-    "--post-install-command=$POST_INSTALL_COMMAND"
+    "--full-user-name=$UNATTENDED_INSTALL_FULL_NAME"
+    "--time-zone=$UNATTENDED_INSTALL_TIME_ZONE"
+    "--locale=$UNATTENDED_INSTALL_LOCALE"
+    "--country=$UNATTENDED_INSTALL_COUNTRY"
+    "--hostname=$UNATTENDED_INSTALL_HOSTNAME"
+    "--post-install-command=$UNATTENDED_INSTALL_POST_INSTALL_COMMAND"
 )
-if [ "$INSTALL_GUEST_ADDITIONS" = "true" ]; then
+if [ "$UNATTENDED_INSTALL_INSTALL_GUEST_ADDITIONS" = "true" ]; then
     UNATTENDED_ARGS+=(--install-additions)
 fi
 VBoxManage "${UNATTENDED_ARGS[@]}"
@@ -329,15 +294,15 @@ VBoxManage "${UNATTENDED_ARGS[@]}"
 # Start VM
 # =========================
 
-echo "[+] Starting VM using VirtualBox frontend: $START_TYPE"
-VBoxManage startvm "$VM_NAME" --type "$START_TYPE"
+echo "[+] Starting VM using VirtualBox frontend: $STARTUP_TYPE"
+VBoxManage startvm "$NAME" --type "$STARTUP_TYPE"
 
 # Windows Setup's UEFI DVD bootloader waits briefly for "Press any key to boot
 # from CD or DVD".  A headless VM has no physical keyboard, so accept that
 # prompt explicitly.  0x39/0xb9 are the make/break scan codes for Space.
 sleep 2
 echo "[+] Accepting the Windows Setup DVD boot prompt..."
-VBoxManage controlvm "$VM_NAME" keyboardputscancode 39 b9
+VBoxManage controlvm "$NAME" keyboardputscancode 39 b9
 
 echo "[+] Windows installation has started. This will take a while..."
 
@@ -349,18 +314,18 @@ wait_for_guestcontrol
 
 # Give Windows setup tasks time to finish before forcing a reboot.
 echo "[+] Initial connection verified. Waiting for background setups to settle..."
-sleep "$POST_INSTALL_WAIT_SECONDS"
+sleep "$STARTUP_POST_INSTALL_WAIT_SECONDS"
 
 echo "[+] Ejecting the Windows installation ISO..."
-VBoxManage storageattach "$VM_NAME" \
-    --storagectl "$STORAGE_NAME" \
+VBoxManage storageattach "$NAME" \
+    --storagectl "$DEVICES_STORAGE_CONTROLLER_NAME" \
     --port 1 \
     --device 0 \
     --medium emptydrive
 
 echo "[+] Shutting down so the permanent disk-first boot order can be applied..."
-VBoxManage guestcontrol "$VM_NAME" run \
-  --username "$WINDOWS_USER" \
+VBoxManage guestcontrol "$NAME" run \
+  --username "$UNATTENDED_INSTALL_USERNAME" \
   --password "$WINDOWS_PASSWORD" \
   --exe "C:\\Windows\\System32\\shutdown.exe" \
   -- /s /t 5 /f || true
@@ -369,32 +334,32 @@ echo "[+] Waiting for the VM to power off..."
 wait_for_vm_state poweroff
 
 echo "[+] Switching to disk-first boot order..."
-VBoxManage modifyvm "$VM_NAME" \
+VBoxManage modifyvm "$NAME" \
     --boot1 "$BOOT_2" \
     --boot2 "$BOOT_1" \
     --boot3 "$BOOT_3" \
     --boot4 "$BOOT_4"
 
 echo "[+] Starting from the installed disk..."
-VBoxManage startvm "$VM_NAME" --type "$START_TYPE"
-sleep "$REBOOT_WAIT_SECONDS"
+VBoxManage startvm "$NAME" --type "$STARTUP_TYPE"
+sleep "$STARTUP_REBOOT_WAIT_SECONDS"
 wait_for_guestcontrol
 
 echo "[+] Copying SoftwareClient installer into Windows..."
-VBoxManage guestcontrol "$VM_NAME" mkdir "$GUEST_INSTALLER_DIR" \
-    --username "$WINDOWS_USER" \
+VBoxManage guestcontrol "$NAME" mkdir "$SOFTWARE_CLIENT_GUEST_INSTALLER_DIR" \
+    --username "$UNATTENDED_INSTALL_USERNAME" \
     --password "$WINDOWS_PASSWORD" \
     --parents
 
-VBoxManage guestcontrol "$VM_NAME" copyto \
-    --username "$WINDOWS_USER" \
+VBoxManage guestcontrol "$NAME" copyto \
+    --username "$UNATTENDED_INSTALL_USERNAME" \
     --password "$WINDOWS_PASSWORD" \
     "$SOFTWARE_CLIENT_MSI" \
     "$GUEST_SOFTWARE_CLIENT_MSI"
 
 echo "[+] Installing SoftwareClient..."
-VBoxManage guestcontrol "$VM_NAME" run \
-    --username "$WINDOWS_USER" \
+VBoxManage guestcontrol "$NAME" run \
+    --username "$UNATTENDED_INSTALL_USERNAME" \
     --password "$WINDOWS_PASSWORD" \
     --wait-stdout \
     --wait-stderr \
@@ -403,14 +368,14 @@ VBoxManage guestcontrol "$VM_NAME" run \
 
 if [ -n "$SOFTWARE_CLIENT_SERVER_URL" ]; then
     echo "[+] Configuring SoftwareClient server: $SOFTWARE_CLIENT_SERVER_URL"
-    VBoxManage guestcontrol "$VM_NAME" run \
-        --username "$WINDOWS_USER" \
+    VBoxManage guestcontrol "$NAME" run \
+        --username "$UNATTENDED_INSTALL_USERNAME" \
         --password "$WINDOWS_PASSWORD" \
         --wait-stdout \
         --wait-stderr \
-        --exe "$SOFTWARE_CLIENT_EXE" \
+        --exe "$SOFTWARE_CLIENT_EXECUTABLE" \
         -- configure "$SOFTWARE_CLIENT_SERVER_URL"
 fi
 
 echo "[+] Done."
-echo "[+] VM configuration fully processed: $VM_NAME"
+echo "[+] VM configuration fully processed: $NAME"
