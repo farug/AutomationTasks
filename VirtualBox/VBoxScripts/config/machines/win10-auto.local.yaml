@@ -1,7 +1,8 @@
 name: win10-auto.local
 type: windows
+os_type: Windows10_64
 script: Windows10_General/windows10General.sh
-autostart: true
+autostart: false
 autostart_delay_seconds: 0
 iso_path: /opt/ISOS/SW_DVD9_Win_Pro_10_21H2.4_64BIT_English_Pro_Ent_EDU_N_MLF_X23-08263.ISO
 base_folder: $HOME/VirtualBoxVMs
@@ -61,6 +62,8 @@ apps:
   - 7-Zip
   - MobaXterm
 software_client:
+  installer: Windows10_General/Installers/SoftwareClient/SoftwareClient-0.1.0-x64.msi
+  guest_installer_dir: 'C:\Installers'
   executable: C:\Program Files\Software Client\SoftwareClient.exe
   # Leave empty to use the server configured by the SoftwareClient MSI.
   # server_url: https://software.example.internal

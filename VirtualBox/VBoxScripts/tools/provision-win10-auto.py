@@ -47,6 +47,12 @@ def vm_exists(name: str) -> bool:
     ).returncode == 0
 
 
+def autostart_database_is_configured() -> bool:
+    output = vbox("getproperty", "autostartdbpath", capture=True)
+    _, separator, value = output.partition(":")
+    return bool(separator and value.strip() and "not set" not in value.lower() and "no value" not in value.lower())
+
+
 def vm_state(name: str) -> str:
     output = vbox("showvminfo", name, "--machinereadable", capture=True)
     for line in output.splitlines():
@@ -206,6 +212,11 @@ def main() -> None:
     password = os.environ.get(password_env)
     if not password:
         fail(f"set {password_env} before running this command")
+    if config["autostart"] and not autostart_database_is_configured():
+        fail(
+            "VBoxAutostart is enabled, but its host autostart database is not configured. "
+            "Configure VBoxAutostart first (see README.md), or set autostart: false to provision without host-boot startup."
+        )
 
     create_vm(config, password)
     startup = config["startup"]
