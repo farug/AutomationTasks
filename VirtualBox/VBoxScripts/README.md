@@ -1,8 +1,8 @@
-# VirtualBox Windows 10 automation
+# VirtualBox Windows automation
 
-This workflow creates `win10-auto.local` from its YAML definition, enables Windows OpenSSH, discovers the VM's primary IP address, and then uses your installed SoftwareClient to install the apps declared in `apps`.
+The general Windows script creates a new Windows VM from a named YAML definition. It does not clone an existing VM. Machine definitions live in `config/machines`, and the filename (without `.yaml` or `.yml`) must match the YAML `name` value.
 
-## Run
+## Existing Ansible workflow
 
 1. Edit [`config/machines/win10-auto.local.yaml`](config/machines/win10-auto.local.yaml): set the Windows ISO path and the bridged adapter name. Ensure `vboxnet0` already exists if you retain the host-only adapter.
 2. Set a strong local Windows password. It is never written to YAML or the generated inventory.
@@ -27,20 +27,24 @@ This workflow creates `win10-auto.local` from its YAML definition, enables Windo
 
 The workflow needs VirtualBox, Python with PyYAML, Ansible, and `sshpass` (for the initial password-based SSH connection). On Debian/Ubuntu, install the SSH helper with `sudo apt install sshpass`. It can take a while because it performs a Windows installation.
 
-The standalone Windows 10 script reads the same machine YAML by default:
+## General YAML-driven VM creation
+
+Run the general Windows script with the machine name:
 
 ```bash
 export WIN10_VM_PASSWORD='replace-with-a-strong-password'
-./Windows10_General/windows10General.sh
+./Windows10_General/windows10General.sh win10-auto.local
 ```
 
-Pass another machine YAML as its only argument when needed:
+For example, this command resolves and parses `config/machines/MyWindowsVM.yaml`, then creates a new VM named `MyWindowsVM`:
 
 ```bash
-./Windows10_General/windows10General.sh config/machines/another-windows-machine.yaml
+./Windows10_General/windows10General.sh MyWindowsVM
 ```
 
-The YAML controls the VM hardware, storage, network adapters, unattended Windows settings, startup timing, SoftwareClient MSI path, and optional SoftwareClient server URL. Keep the password out of YAML; the `unattended_install.password_env` field names the environment variable the script reads.
+Both `.yaml` and `.yml` extensions are supported, but a machine must not have both. The script verifies the requested name against the YAML `name` value and rejects non-Windows or incomplete definitions before creating anything in VirtualBox.
+
+The YAML controls the VM OS type, hardware, storage, network adapters, unattended Windows settings, and startup timing. The `software_client` section is optional; when present, it can install the MSI and the applications listed in `apps`. Keep the Windows password out of YAML—the `unattended_install.password_env` field names the environment variable the script reads.
 
 `boot_order` may contain one to four entries. The script reads the list length from YAML and fills unused VirtualBox boot positions with `none`.
 
