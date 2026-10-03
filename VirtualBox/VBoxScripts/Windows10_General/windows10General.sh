@@ -403,8 +403,7 @@ if [ "${#WINDOWS_APPS[@]}" -gt 0 ]; then
             --wait-stderr \
             --exe "$SOFTWARE_CLIENT_EXECUTABLE" \
             -- install "$app_name" -y; then
-            echo "ERROR: SoftwareClient failed to install application: $app_name" >&2
-            exit 1
+            echo "WARNING: SoftwareClient failed to install application: $app_name. Continuing with the remaining applications." >&2
         fi
     done
 fi

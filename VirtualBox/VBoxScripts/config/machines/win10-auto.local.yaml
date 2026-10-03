@@ -63,11 +63,11 @@ startup:
   post_install_wait_seconds: 60
   reboot_wait_seconds: 45
 apps:
-  - 7-Zip
+  - 7Zip
   - MobaXterm
 software_client:
-  installer: Windows10_General/Installers/SoftwareClient/SoftwareClient-0.1.0-x64.msi
+  installer: Windows10_General/Installers/SoftwareClient/SoftwareClient-0.1.1-x64.msi
   guest_installer_dir: 'C:\Installers'
   executable: C:\Program Files\Software Client\SoftwareClient.exe
   # Leave empty to use the server configured by the SoftwareClient MSI.
-  # server_url: https://software.example.internal
+  server_url: http://192.168.1.71:8000
