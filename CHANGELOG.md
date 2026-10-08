@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/farug/AutomationTasks/compare/v1.0.0...v1.0.1) (2026-10-08)
+
+
+### Bug Fixes
+
+* Unnecessery files are deleted, general structre is commited, not tested ([2e7f503](https://github.com/farug/AutomationTasks/commit/2e7f50325463bd78bc59b22b291c99c81ee4d374))
+
 ## 1.0.0 (2026-10-03)
 
 
