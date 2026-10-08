@@ -1,31 +1,51 @@
-# VirtualBox Windows automation
+# VirtualBox VM automation
 
 The general Windows script creates a new Windows VM from a named YAML definition. It does not clone an existing VM. Machine definitions live in `config/machines`, and the filename (without `.yaml` or `.yml`) must match the YAML `name` value.
 
-## Existing Ansible workflow
+## Provision VMs with Ansible inventory
 
-1. Edit [`config/machines/win10-auto.local.yaml`](config/machines/win10-auto.local.yaml): set the Windows ISO path and the bridged adapter name. Ensure `vboxnet0` already exists if you retain the host-only adapter.
-2. Set a strong local Windows password. It is never written to YAML or the generated inventory.
+The provisioning inventory treats each entry as a VM to create on the local
+VirtualBox host. Select an inventory group or one machine with Ansible's
+`--limit` option. The playbook validates the inventory entry against its
+machine YAML, chooses the provisioning script declared there, and skips a VM
+that is already registered in VirtualBox.
 
-   ```bash
-   export WIN10_VM_PASSWORD='replace-with-a-strong-password'
-   ```
+From `VirtualBox/VBoxScripts`, set the password environment variable named by
+the Windows 10 machine definition and provision the whole Windows 10 group:
 
-3. Create and bootstrap the VM:
+```bash
+export WIN10_VM_PASSWORD='replace-with-a-strong-password'
+ansible-playbook \
+  -i ansible/inventory/provisioning.yaml \
+  ansible/playbooks/provision-vms.yaml \
+  --limit windows10
+```
 
-   ```bash
-   ./run-win10-auto.sh --skip-ansible
-   ```
+To provision only one inventory host:
 
-4. Install the SoftwareClient MSI in the Windows guest. Its expected executable path is `C:\Program Files\Software Client\SoftwareClient.exe`; change `software_client.executable` in the machine YAML if yours differs.
+```bash
+ansible-playbook \
+  -i ansible/inventory/provisioning.yaml \
+  ansible/playbooks/provision-vms.yaml \
+  --limit win10-auto.local
+```
 
-5. Install the configured apps:
+Ansible runs provisioning on the local machine, not inside the guest. Hosts
+are processed one at a time to avoid competing disk and ISO operations. Add a
+host under the appropriate group in
+`ansible/inventory/provisioning.yaml`, then create a same-named YAML file in
+`config/machines`. The YAML `name`, `type`, and `script` values must agree with
+the inventory group. Windows 11 and Ubuntu groups are present as extension
+points, but they have no active inventory hosts until their general scripts
+are ready.
 
-   ```bash
-   ./run-win10-apps.sh
-   ```
+For Windows 10, `windows10General.sh` performs the unattended installation and
+then installs the configured SoftwareClient MSI and applications through
+VirtualBox guest control. No generated guest inventory or second Ansible
+playbook is required.
 
-The workflow needs VirtualBox, Python with PyYAML, Ansible, and `sshpass` (for the initial password-based SSH connection). On Debian/Ubuntu, install the SSH helper with `sudo apt install sshpass`. It can take a while because it performs a Windows installation.
+The workflow needs VirtualBox, Python with PyYAML, and Ansible. A Windows
+installation can take a while.
 
 ## General YAML-driven VM creation
 
@@ -67,7 +87,11 @@ For example, `hardware.memory_mb` becomes `VM_HARDWARE_MEMORY_MB`, while the fir
 
 `windows10General.sh` consumes the general loader's NUL-delimited output directly and maps only the fields it uses. No separate Windows configuration parser is required.
 
-Set `software_client.server_url` in the machine YAML when you need to override the server configured by the MSI. After installing and optionally configuring SoftwareClient, the standalone script installs every application listed under `apps` by running `SoftwareClient.exe install <app> -y`. An empty or omitted `apps` list skips this step. The Ansible playbook uses the same command.
+Set `software_client.server_url` in the machine YAML when you need to override
+the server configured by the MSI. After installing and optionally configuring
+SoftwareClient, `windows10General.sh` installs every application listed under
+`apps` by running `SoftwareClient.exe install <app> -y`. An empty or omitted
+`apps` list skips this step.
 
 ## VBoxAutostart
 

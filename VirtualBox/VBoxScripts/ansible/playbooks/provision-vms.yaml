@@ -1,0 +1,97 @@
+---
+- name: Provision VirtualBox virtual machines
+  hosts: virtualbox_vms
+  gather_facts: false
+  connection: local
+  serial: 1
+
+  vars:
+    vbox_scripts_dir: "{{ playbook_dir | dirname | dirname }}"
+    machines_dir: "{{ vbox_scripts_dir }}/config/machines"
+    vboxmanage_command: VBoxManage
+
+  tasks:
+    - name: Validate inventory variables
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
+          - machine_file is defined
+          - machine_file | basename == machine_file
+          - machine_file is match('^[A-Za-z0-9][A-Za-z0-9._-]*\.ya?ml$')
+          - expected_machine_type is defined
+          - expected_provision_script is defined
+        fail_msg: >-
+          Each VM needs a safe machine_file and must belong to an OS group that
+          defines expected_machine_type and expected_provision_script.
+
+    - name: Check the machine definition
+      ansible.builtin.stat:
+        path: "{{ machines_dir }}/{{ machine_file }}"
+      register: machine_definition_file
+
+    - name: Require the machine definition
+      ansible.builtin.assert:
+        that:
+          - machine_definition_file.stat.exists | default(false)
+          - machine_definition_file.stat.isreg | default(false)
+        fail_msg: "Machine definition not found: {{ machines_dir }}/{{ machine_file }}"
+
+    - name: Load the machine definition
+      ansible.builtin.include_vars:
+        file: "{{ machines_dir }}/{{ machine_file }}"
+        name: machine_definition
+
+    - name: Validate the machine definition against inventory
+      ansible.builtin.assert:
+        that:
+          - machine_definition.name is defined
+          - machine_definition.name == inventory_hostname
+          - machine_definition.type is defined
+          - machine_definition.type == expected_machine_type
+          - machine_definition.script is defined
+          - machine_definition.script is string
+          - machine_definition.script == expected_provision_script
+          - not (machine_definition.script | regex_search('(^|/)\.\.(/|$)'))
+          - not machine_definition.script.startswith('/')
+        fail_msg: >-
+          {{ machine_file }} must match inventory host {{ inventory_hostname }}
+          and the type/script declared by its inventory group.
+
+    - name: Check the provisioning script
+      ansible.builtin.stat:
+        path: "{{ vbox_scripts_dir }}/{{ machine_definition.script }}"
+      register: provisioning_script
+
+    - name: Require an executable provisioning script
+      ansible.builtin.assert:
+        that:
+          - provisioning_script.stat.exists | default(false)
+          - provisioning_script.stat.isreg | default(false)
+          - provisioning_script.stat.executable | default(false)
+        fail_msg: >-
+          Provisioning script is missing or not executable:
+          {{ vbox_scripts_dir }}/{{ machine_definition.script }}
+
+    - name: Check whether the VM already exists
+      ansible.builtin.command:
+        argv:
+          - "{{ vboxmanage_command }}"
+          - showvminfo
+          - "{{ inventory_hostname }}"
+      register: existing_vm
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Report an existing VM
+      ansible.builtin.debug:
+        msg: "VM {{ inventory_hostname }} already exists; provisioning is skipped."
+      when: existing_vm.rc == 0
+
+    - name: Run the machine provisioning script
+      ansible.builtin.command:
+        argv:
+          - "{{ vbox_scripts_dir }}/{{ machine_definition.script }}"
+          - "{{ inventory_hostname }}"
+        chdir: "{{ vbox_scripts_dir }}"
+      when: existing_vm.rc != 0

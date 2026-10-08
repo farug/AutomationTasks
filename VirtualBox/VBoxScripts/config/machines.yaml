@@ -1,5 +1,0 @@
-schema_version: 1
-machine_files:
-  - machines/win10-auto.local.yaml
-  - machines/Win11-VM01.yaml
-  - machines/Ubuntu22.04-01.yaml
