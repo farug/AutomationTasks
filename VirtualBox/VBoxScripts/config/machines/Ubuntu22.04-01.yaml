@@ -1,6 +1,76 @@
 name: Ubuntu22.04-01
 type: deb
+os_type: Ubuntu22_LTS_64
 script: Ubuntu22-04General/Ubuntu22-04General.sh
 autostart: false
 autostart_delay_seconds: 0
-apps: []
+
+# Update this path to the Ubuntu ISO available on the VirtualBox host.
+iso_path: /path/to/ubuntu-22.04-live-server-amd64.iso
+base_folder: $HOME/VirtualBoxVMs
+
+hardware:
+  memory_mb: 4096
+  cpu_count: 2
+  vram_mb: 128
+  disk_size_mb: 50000
+  disk_format: VDI
+  graphics_controller: vmsvga
+  firmware: efi
+  chipset: ich9
+  secure_boot: false
+
+boot_order:
+  - dvd
+  - disk
+  - none
+  - none
+
+network_adapters:
+  # NAT works without requiring a host-specific network interface.
+  - slot: 1
+    name: primary
+    mode: nat
+  # Example bridged adapter:
+  # - slot: 2
+  #   name: lan
+  #   mode: bridged
+  #   bridged_adapter: wirednetwork
+  # Example host-only adapter:
+  # - slot: 3
+  #   name: hostonly
+  #   mode: hostonly
+  #   host_only_adapter: vboxnet0
+
+devices:
+  audio: none
+  usb: true
+  usb_controller: usbxhci
+  clipboard: bidirectional
+  drag_and_drop: bidirectional
+  storage_controller:
+    name: SATA Controller
+    type: sata
+    controller: IntelAhci
+
+unattended_install:
+  username: ubuntuadmin
+  password_env: UBUNTU_VM_PASSWORD
+  full_name: Ubuntu Administrator
+  hostname: ubuntu2204-01
+  locale: en_US.UTF-8
+  keyboard_layout: us
+  time_zone: UTC
+  install_guest_additions: true
+
+startup:
+  type: headless
+  guestcontrol_max_tries: 120
+  guestcontrol_retry_seconds: 15
+  post_install_wait_seconds: 30
+  reboot_wait_seconds: 30
+
+# Optional packages or application roles for future guest configuration.
+apps:
+   - vim
+   - net-tools
