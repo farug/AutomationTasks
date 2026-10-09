@@ -87,6 +87,53 @@ For example, `hardware.memory_mb` becomes `VM_HARDWARE_MEMORY_MB`, while the fir
 
 `windows10General.sh` consumes the general loader's NUL-delimited output directly and maps only the fields it uses. No separate Windows configuration parser is required.
 
+The Ubuntu script uses the same machine-name convention and accepts both
+`.yaml` and `.yml` definitions. Set the password environment variable named by
+`unattended_install.password_env`, then pass the machine name without the file
+extension:
+
+```bash
+export UBUNTU_VM_PASSWORD='replace-with-a-strong-password'
+./Ubuntu22-04General/Ubuntu22-04General.sh Ubuntu22.04-01
+```
+
+The Ubuntu definition controls its hardware, storage, boot order, network
+adapters, unattended installation, and startup mode. The `apps` list is
+reserved for a future guest-configuration stage and is not installed during
+VM creation.
+
+Before creating an Ubuntu VM, the script asks VirtualBox to detect unattended
+installation support in the configured ISO. Some VirtualBox builds return
+`NS_ERROR_NOT_IMPLEMENTED` for this detection command; the script warns and
+continues only for that result. Other detection failures remain fatal. The
+script attaches the virtual hard disk, then lets `VBoxManage unattended
+install` manage the installation ISO, auxiliary media, and VM startup. The
+default Ubuntu template uses BIOS firmware for broad compatibility with Ubuntu
+22.04 installation media.
+
+VirtualBox requires unattended-install locales in `language_COUNTRY` form,
+such as `en_US`. The Ubuntu script also normalizes common Linux locale values,
+so `en_US.UTF-8` is passed to VirtualBox as `en_US`.
+
+VirtualBox also requires `unattended_install.hostname` to be a fully qualified
+domain name, such as `ubuntu2204-01.local`. The first part identifies the
+machine, while the remaining part identifies its DNS namespace. The domain
+does not need to be a public Internet domain, but it should match the local DNS
+or naming convention used by the network. The `.local` suffix is commonly used
+for multicast DNS on local networks; replace it with the environment's actual
+domain when one exists.
+
+If provisioning fails after VirtualBox registers the VM, inspect it before
+retrying. Unregister it while keeping its files with:
+
+```bash
+VBoxManage unregistervm Ubuntu22.04-01
+```
+
+To remove the failed VM and permanently delete its attached virtual disks and
+other files instead, use `VBoxManage unregistervm Ubuntu22.04-01 --delete`.
+The provisioning script never performs this destructive cleanup automatically.
+
 Set `software_client.server_url` in the machine YAML when you need to override
 the server configured by the MSI. After installing and optionally configuring
 SoftwareClient, `windows10General.sh` installs every application listed under

@@ -6,7 +6,7 @@ autostart: false
 autostart_delay_seconds: 0
 
 # Update this path to the Ubuntu ISO available on the VirtualBox host.
-iso_path: /path/to/ubuntu-22.04-live-server-amd64.iso
+iso_path: /opt/ISOS/ubuntu-22.04.4-desktop-amd64.iso
 base_folder: $HOME/VirtualBoxVMs
 
 hardware:
@@ -16,7 +16,7 @@ hardware:
   disk_size_mb: 50000
   disk_format: VDI
   graphics_controller: vmsvga
-  firmware: efi
+  firmware: bios
   chipset: ich9
   secure_boot: false
 
@@ -31,6 +31,11 @@ network_adapters:
   - slot: 1
     name: primary
     mode: nat
+      # Bridged adaptor for LAN
+  - slot: 2
+    name: lan
+    mode: bridged
+    bridged_adapter: wirednetwork
   # Example bridged adapter:
   # - slot: 2
   #   name: lan
@@ -57,8 +62,8 @@ unattended_install:
   username: ubuntuadmin
   password_env: UBUNTU_VM_PASSWORD
   full_name: Ubuntu Administrator
-  hostname: ubuntu2204-01
-  locale: en_US.UTF-8
+  hostname: ubuntu2204-01.local
+  locale: en_US
   keyboard_layout: us
   time_zone: UTC
   install_guest_additions: true
