@@ -1,6 +1,6 @@
 ---
 - name: Provision VirtualBox virtual machines
-  hosts: virtualbox_vms
+  hosts: "{{ machine_type | mandatory }}"
   gather_facts: false
   connection: local
   serial: 1
@@ -14,15 +14,18 @@
     - name: Validate inventory variables
       ansible.builtin.assert:
         that:
+          - machine_type in group_names
           - inventory_hostname is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
           - machine_file is defined
           - machine_file | basename == machine_file
           - machine_file is match('^[A-Za-z0-9][A-Za-z0-9._-]*\.ya?ml$')
+          - machine_key is defined
+          - machine_key == inventory_hostname
           - expected_machine_type is defined
-          - expected_provision_script is defined
         fail_msg: >-
-          Each VM needs a safe machine_file and must belong to an OS group that
-          defines expected_machine_type and expected_provision_script.
+          Each VM must belong to the group selected by machine_type, needs a
+          safe machine_file and matching machine_key, and must belong to an OS
+          group that defines expected_machine_type.
 
     - name: Check the machine definition
       ansible.builtin.stat:
@@ -36,10 +39,25 @@
           - machine_definition_file.stat.isreg | default(false)
         fail_msg: "Machine definition not found: {{ machines_dir }}/{{ machine_file }}"
 
-    - name: Load the machine definition
+    - name: Load the machine catalog
       ansible.builtin.include_vars:
         file: "{{ machines_dir }}/{{ machine_file }}"
-        name: machine_definition
+        name: machine_catalog
+
+    - name: Validate the machine catalog
+      ansible.builtin.assert:
+        that:
+          - machine_catalog.schema_version | default(0) == 1
+          - machine_catalog.machines is defined
+          - machine_catalog.machines is mapping
+          - machine_key in machine_catalog.machines
+        fail_msg: >-
+          {{ machine_file }} must be a schema version 1 machine catalog and
+          contain a machines.{{ machine_key }} definition.
+
+    - name: Select the inventory host's machine definition
+      ansible.builtin.set_fact:
+        machine_definition: "{{ machine_catalog.machines[machine_key] }}"
 
     - name: Validate the machine definition against inventory
       ansible.builtin.assert:
@@ -50,12 +68,12 @@
           - machine_definition.type == expected_machine_type
           - machine_definition.script is defined
           - machine_definition.script is string
-          - machine_definition.script == expected_provision_script
           - not (machine_definition.script | regex_search('(^|/)\.\.(/|$)'))
           - not machine_definition.script.startswith('/')
         fail_msg: >-
           {{ machine_file }} must match inventory host {{ inventory_hostname }}
-          and the type/script declared by its inventory group.
+          and the type declared by its inventory group. Its script must be a
+          safe path relative to the VBoxScripts directory.
 
     - name: Check the provisioning script
       ansible.builtin.stat:

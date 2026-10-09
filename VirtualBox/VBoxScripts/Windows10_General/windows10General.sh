@@ -122,17 +122,17 @@ if [[ ! "$MACHINE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
     exit 2
 fi
 
-YAML_CONFIG="$MACHINES_DIR/$MACHINE_NAME.yaml"
-YML_CONFIG="$MACHINES_DIR/$MACHINE_NAME.yml"
+YAML_CONFIG="$MACHINES_DIR/windows.node.yaml"
+YML_CONFIG="$MACHINES_DIR/windows.node.yml"
 if [ -f "$YAML_CONFIG" ] && [ -f "$YML_CONFIG" ]; then
-    echo "ERROR: both .yaml and .yml configurations exist for '$MACHINE_NAME'. Keep only one." >&2
+    echo "ERROR: both windows.node.yaml and windows.node.yml exist. Keep only one." >&2
     exit 1
 elif [ -f "$YAML_CONFIG" ]; then
     CONFIG_FILE="$YAML_CONFIG"
 elif [ -f "$YML_CONFIG" ]; then
     CONFIG_FILE="$YML_CONFIG"
 else
-    echo "ERROR: no machine configuration found for '$MACHINE_NAME'." >&2
+    echo "ERROR: Windows machine catalog not found." >&2
     echo "Expected: $YAML_CONFIG (or $YML_CONFIG)" >&2
     exit 1
 fi
@@ -147,7 +147,10 @@ cleanup_config_values() {
 }
 trap cleanup_config_values EXIT
 
-python3 "$CONFIG_LOADER" "$CONFIG_FILE" --format nul > "$CONFIG_VALUES_FILE"
+python3 "$CONFIG_LOADER" "$CONFIG_FILE" \
+    --select machines \
+    --select "$MACHINE_NAME" \
+    --format nul > "$CONFIG_VALUES_FILE"
 while IFS= read -r -d '' config_key && IFS= read -r -d '' config_value; do
     if [[ ! "$config_key" =~ ^[A-Z][A-Z0-9_]*$ ]]; then
         echo "ERROR: parser returned an invalid variable name: $config_key" >&2

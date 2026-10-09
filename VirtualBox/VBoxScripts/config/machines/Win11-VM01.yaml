@@ -1,6 +1,0 @@
-name: Win11-VM01
-type: windows
-script: WindowsGeneral/WindowsGeneral.sh
-autostart: false
-autostart_delay_seconds: 0
-apps: []

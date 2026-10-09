@@ -1,43 +1,65 @@
 # VirtualBox VM automation
 
-The general Windows script creates a new Windows VM from a named YAML definition. It does not clone an existing VM. Machine definitions live in `config/machines`, and the filename (without `.yaml` or `.yml`) must match the YAML `name` value.
+The general provisioning scripts create new VMs from named definitions; they
+do not clone existing VMs. Machine definitions are grouped by operating-system
+family in `config/machines/windows.node.yml` and
+`config/machines/ubuntu.node.yml`. Each definition is stored under `machines`
+using the VM name as its key.
 
 ## Provision VMs with Ansible inventory
 
 The provisioning inventory treats each entry as a VM to create on the local
-VirtualBox host. Select an inventory group or one machine with Ansible's
-`--limit` option. The playbook validates the inventory entry against its
-machine YAML, chooses the provisioning script declared there, and skips a VM
-that is already registered in VirtualBox.
+VirtualBox host. Select an inventory group with the required `machine_type`
+extra variable. Optionally combine it with Ansible's `--limit` option to select
+one machine from that group. The playbook validates the inventory entry against
+its machine YAML, chooses the provisioning script declared there, and skips a
+VM that is already registered in VirtualBox.
 
 From `VirtualBox/VBoxScripts`, set the password environment variable named by
-the Windows 10 machine definition and provision the whole Windows 10 group:
+the Windows 10 machine definition and provision the `windows` group:
 
 ```bash
 export WIN10_VM_PASSWORD='replace-with-a-strong-password'
 ansible-playbook \
-  -i ansible/inventory/provisioning.yaml \
+  -i ansible/inventory/provisioning.ini \
   ansible/playbooks/provision-vms.yaml \
-  --limit windows10
+  -e machine_type=windows
 ```
 
 To provision only one inventory host:
 
 ```bash
 ansible-playbook \
-  -i ansible/inventory/provisioning.yaml \
+  -i ansible/inventory/provisioning.ini \
   ansible/playbooks/provision-vms.yaml \
+  -e machine_type=windows \
   --limit win10-auto.local
 ```
+
+To provision the Ubuntu group:
+
+```bash
+export UBUNTU_VM_PASSWORD='replace-with-a-strong-password'
+ansible-playbook \
+  -i ansible/inventory/provisioning.ini \
+  ansible/playbooks/provision-vms.yaml \
+  -e machine_type=ubuntu
+```
+
+Use `-e machine_type=ubuntu --limit Ubuntu22.04-01` to select only the current
+Ubuntu machine. Omitting `--limit` selects every host in the requested group.
+The `machine_type` variable is mandatory and must name an inventory group such
+as `windows` or `ubuntu`.
 
 Ansible runs provisioning on the local machine, not inside the guest. Hosts
 are processed one at a time to avoid competing disk and ISO operations. Add a
 host under the appropriate group in
-`ansible/inventory/provisioning.yaml`, then create a same-named YAML file in
-`config/machines`. The YAML `name`, `type`, and `script` values must agree with
-the inventory group. Windows 11 and Ubuntu groups are present as extension
-points, but they have no active inventory hosts until their general scripts
-are ready.
+`ansible/inventory/provisioning.ini`, reference the appropriate node file, and
+add a same-named key under that file's `machines` mapping. The inventory
+hostname, `machine_key`, YAML `name`, and operating-system group must agree.
+The provisioning script is selected by each machine definition, so different
+Windows versions can share `windows.node.yml` and the `windows` inventory
+group.
 
 For Windows 10, `windows10General.sh` performs the unattended installation and
 then installs the configured SoftwareClient MSI and applications through
@@ -56,13 +78,18 @@ export WIN10_VM_PASSWORD='replace-with-a-strong-password'
 ./Windows10_General/windows10General.sh win10-auto.local
 ```
 
-For example, this command resolves and parses `config/machines/MyWindowsVM.yaml`, then creates a new VM named `MyWindowsVM`:
+For example, after adding a `machines.MyWindowsVM` entry to
+`config/machines/windows.node.yml`, this command selects it and creates a new
+VM named `MyWindowsVM`:
 
 ```bash
 ./Windows10_General/windows10General.sh MyWindowsVM
 ```
 
-Both `.yaml` and `.yml` extensions are supported, but a machine must not have both. The script verifies the requested name against the YAML `name` value and rejects non-Windows or incomplete definitions before creating anything in VirtualBox.
+Both `windows.node.yaml` and `windows.node.yml` catalog names are supported,
+but both must not exist at the same time. The script verifies the requested
+machine key against the selected definition's `name` value and rejects
+non-Windows or incomplete definitions before creating anything in VirtualBox.
 
 The YAML controls the VM OS type, hardware, storage, network adapters, unattended Windows settings, and startup timing. The `software_client` section is optional; when present, it can install the MSI and the applications listed in `apps`. Keep the Windows password out of YAML—the `unattended_install.password_env` field names the environment variable the script reads.
 
@@ -71,14 +98,19 @@ The YAML controls the VM OS type, hardware, storage, network adapters, unattende
 The general loader accepts any YAML structure and returns the same structure as JSON:
 
 ```bash
-python3 tools/yaml_config_loader.py config/machines/Ubuntu22.04-01.yaml
+python3 tools/yaml_config_loader.py \
+  config/machines/ubuntu.node.yml \
+  --select machines \
+  --select Ubuntu22.04-01
 ```
 
 For shell-oriented output, it flattens nested keys and list indexes into variable names. A prefix prevents generic YAML keys such as `PATH` from replacing common shell variables:
 
 ```bash
 python3 tools/yaml_config_loader.py \
-  config/machines/win10-auto.local.yaml \
+  config/machines/windows.node.yml \
+  --select machines \
+  --select win10-auto.local \
   --format env \
   --prefix VM
 ```
@@ -87,10 +119,9 @@ For example, `hardware.memory_mb` becomes `VM_HARDWARE_MEMORY_MB`, while the fir
 
 `windows10General.sh` consumes the general loader's NUL-delimited output directly and maps only the fields it uses. No separate Windows configuration parser is required.
 
-The Ubuntu script uses the same machine-name convention and accepts both
-`.yaml` and `.yml` definitions. Set the password environment variable named by
-`unattended_install.password_env`, then pass the machine name without the file
-extension:
+The Ubuntu script uses the same machine-key convention and accepts either
+`ubuntu.node.yaml` or `ubuntu.node.yml`. Set the password environment variable
+named by `unattended_install.password_env`, then pass the machine key:
 
 ```bash
 export UBUNTU_VM_PASSWORD='replace-with-a-strong-password'

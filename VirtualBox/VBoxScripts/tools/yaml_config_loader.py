@@ -124,6 +124,13 @@ def main() -> None:
     parser.add_argument("--format", choices=("json", "env", "nul"), default="json")
     parser.add_argument("--prefix", default="", help="prefix flattened variable names")
     parser.add_argument(
+        "--select",
+        action="append",
+        default=[],
+        metavar="KEY",
+        help="select a mapping key; repeat to descend through nested mappings",
+    )
+    parser.add_argument(
         "--expand-env",
         action="store_true",
         help="expand environment variables and ~ in all string values",
@@ -131,6 +138,12 @@ def main() -> None:
     args = parser.parse_args()
 
     config = normalize(load_yaml(args.config))
+    selected_path: list[str] = []
+    for key in args.select:
+        selected_path.append(key)
+        if not isinstance(config, dict) or key not in config:
+            fail(f"configuration key not found: {'.'.join(selected_path)}")
+        config = config[key]
     if args.expand_env:
         config = expand_strings(config)
 
