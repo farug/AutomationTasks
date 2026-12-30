@@ -68,6 +68,7 @@ machines:
     apps:
       - 7Zip
       - MobaXterm
+      - GlobalProtect
     software_client:
       installer: Windows10_General/Installers/SoftwareClient/SoftwareClient-0.1.1-x64.msi
       guest_installer_dir: 'C:\Installers'
@@ -148,7 +149,7 @@ machines:
       guest_installer_dir: 'C:\Installers'
       executable: C:\Program Files\Software Client\SoftwareClient.exe
       # Leave empty to use the server configured by the SoftwareClient MSI.
-      server_url: http://192.168.1.71:8000
+      server_url: http://192.168.56.1:8000
 
   Win11-VM01:
     name: Win11-VM01
